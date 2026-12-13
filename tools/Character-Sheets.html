@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ashshaph Character Sheets</title>
+<style>
+:root{color-scheme:dark;--bg:#100d15;--panel:#1b1521;--edge:#695148;--gold:#efd2a0;--ink:#f0e9ef;--muted:#bcb0c4;--violet:#dca0fc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}h1,h2,h3{font-family:Georgia,serif;color:var(--gold);line-height:1.15;margin:0}h1{font-size:clamp(1.6rem,3vw,2.4rem)}h2{font-size:1.5rem}h3{font-size:1.18rem}
+button,input,textarea,select{font:inherit}button{cursor:pointer;border:1px solid var(--edge);border-radius:4px;padding:.45rem .7rem;color:var(--ink);background:#282030}button:hover{border-color:var(--violet)}button:disabled{opacity:.45;cursor:default}button.primary{background:var(--gold);color:#261a24;border-color:var(--gold);font-weight:650}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+header{padding:1.35rem max(1rem,calc((100vw - 1240px)/2));border-bottom:1px solid var(--edge);background:#18111c}header p{margin:.3rem 0 0;color:var(--muted)}
+.workspace{max-width:1280px;margin:auto;padding:1rem;display:grid;grid-template-columns:minmax(185px,230px) minmax(0,1fr);gap:1rem;align-items:start}
+aside,section{background:var(--panel);border:1px solid var(--edge);border-radius:6px;padding:1rem;min-width:0}aside{position:sticky;top:1rem}aside h2,section h2{margin-bottom:.8rem}.buttons{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}.catalog{display:grid;gap:.4rem;margin-top:.8rem}.catalog button{text-align:left;width:100%;overflow-wrap:anywhere}.catalog button[aria-current="true"]{background:#3e284b;border-color:var(--violet)}
+main{display:grid;gap:.85rem;min-width:0}.toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.6rem}.toolbar p{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.wide{grid-column:1/-1}label{display:grid;gap:.25rem;color:var(--gold)}input,textarea,select{width:100%;min-width:0;border:1px solid var(--edge);border-radius:4px;background:#100d15;color:var(--ink);padding:.45rem .55rem}textarea{min-height:5rem;resize:vertical}input[type=file]{border:0;background:transparent;padding:.25rem 0;font-size:.85rem;color:var(--ink)}
+.dialogue{display:grid;gap:.65rem;margin-bottom:.6rem}.line{display:grid;grid-template-columns:minmax(95px,1fr) minmax(120px,1fr) minmax(155px,2fr) auto;gap:.55rem;align-items:start}.line button{margin-top:1.7rem}.line textarea{min-height:3rem}
+.portrait{max-width:180px;max-height:180px;object-fit:contain;display:block;margin:.45rem 0;image-rendering:pixelated}
+.sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.sheet{border:1px solid #54445a;border-radius:4px;padding:.7rem;min-width:0}.sheet h3{margin-bottom:.65rem}.sheet label{font-size:.9rem}.sheet canvas{display:block;max-width:100%;max-height:310px;object-fit:contain;image-rendering:pixelated;margin:.7rem 0;background:repeating-conic-gradient(#2e2734 0% 25%,#201a25 0% 50%) 0/16px 16px}.sheet p,.hint{color:var(--muted);font-size:.9rem;margin:.4rem 0}.sheet .export{margin-top:.35rem}
+[hidden]{display:none!important}@media(max-width:780px){.workspace{grid-template-columns:1fr}aside{position:static}.line{grid-template-columns:1fr 1fr}.line label:nth-child(3){grid-column:1/-1}.line button{margin-top:0}}@media(max-width:520px){.grid,.sheet-grid,.line{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Ashshaph Character Sheets</h1><p>Profiles, dialogue, and sprite sheets</p></header>
+<div class="workspace">
+<aside aria-label="Character roster">
+  <h2>Roster</h2>
+  <div class="buttons"><button id="new" type="button">New character</button><button id="import" type="button">Open JSON</button></div>
+  <input id="json-file" type="file" accept=".json,application/json" hidden>
+  <div id="roster" class="catalog"></div>
+</aside>
+<main>
+  <div class="toolbar">
+    <div class="buttons"><button id="save" class="primary">Save character</button><button id="export">Export JSON</button><button id="word">Copy Markdown for Word</button><button id="markdown">Save .md</button></div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+  <section aria-labelledby="profile-heading">
+    <h2 id="profile-heading">Profile</h2>
+    <div class="grid">
+      <label>Name<input data-field="name" placeholder="Character name"></label>
+      <label>Role or family<input data-field="role" placeholder="Fairy guide, village guard, gorgon"></label>
+      <label>Human name<input data-field="human" placeholder="Before the transformation"></label>
+      <label>Palette<input data-field="palette" placeholder="#eadabb, #b98745, #831f43"></label>
+      <label>Description<textarea data-field="description"></textarea></label>
+      <label>Brief history<textarea data-field="history"></textarea></label>
+      <label>Visual and animation notes<textarea data-field="notes"></textarea></label>
+      <div><label>Portrait PNG<input type="file" accept=".png,image/png" id="portrait-file"></label><img id="portrait" class="portrait" alt="Character portrait" hidden><button id="clear-portrait" hidden>Remove portrait</button></div>
+    </div>
+  </section>
+  <section aria-labelledby="dialogue-heading">
+    <h2 id="dialogue-heading">Dialogue</h2>
+    <div id="dialogue" class="dialogue"></div>
+    <button id="add-line">Add line</button>
+  </section>
+  <section aria-labelledby="sprites-heading">
+    <h2 id="sprites-heading">Sprite sheets</h2>
+    <p class="hint">Load a sheet or pack ordered PNG frames into one. Number filenames to set frame order.</p>
+    <div id="sheets" class="sheet-grid"></div>
+  </section>
+</main>
+</div>
+<template id="sheet-template">
+  <article class="sheet">
+    <h3></h3>
+    <div class="grid">
+      <label>Cell width<input type="number" min="1" max="512" data-number="width"></label>
+      <label>Cell height<input type="number" min="1" max="512" data-number="height"></label>
+      <label>Pack columns<input type="number" min="1" max="128" data-number="columns"></label>
+      <label>Preview zoom<select data-zoom><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option></select></label>
+    </div>
+    <label>Load sprite sheet PNG<input type="file" accept=".png,image/png" data-load></label>
+    <label>Pack frame PNGs<input type="file" accept=".png,image/png" multiple data-pack></label>
+    <canvas aria-label="Sprite sheet preview with cell grid" hidden></canvas>
+    <p data-meta></p>
+    <div class="buttons export"><button data-export>Export PNG</button><button data-clear>Remove sheet</button></div>
+  </article>
+</template>
+<script>
+'use strict';
+
+const byId = id => document.getElementById(id);
+const views = { top: 'Top-down', side: 'Side view' };
+const fields = ['name','role','human','palette','description','history','notes'];
+const sheets = new Map();
+const roster = new Map();
+const nameOrder = new Intl.Collator(undefined, { numeric: true });
+let draft;
+let dirty = false;
+let database;
+let busy = false;
+
+function identifier() {
+  if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
+  return 'character-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+}
+
+function emptySheet() { return { width:16, height:16, columns:5, image:'' }; }
+
+function newRecord() {
+  return Object.assign(Object.fromEntries(fields.map(field => [field,''])), {
+    id:identifier(), portrait:'', dialogue:[], top:emptySheet(), side:emptySheet()
+  });
+}
+
+function numberInRange(value, limit, fallback) {
+  return Number.isInteger(value) && value >= 1 && value <= limit ? value : fallback;
+}
+
+function normalize(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('This JSON does not contain a character.');
+  const record = newRecord();
+  for (const field of fields) if (typeof input[field] === 'string') record[field] = input[field];
+  if (typeof input.id === 'string' && input.id) record.id = input.id;
+  if (Array.isArray(input.dialogue)) record.dialogue = input.dialogue
+    .filter(line => line && typeof line === 'object')
+    .map(line => Object.fromEntries(['cue','speaker','text'].map(field => [field, typeof line[field] === 'string' ? line[field] : ''])));
+  const png = value => typeof value === 'string' && value.startsWith('data:image/png;base64,') ? value : '';
+  record.portrait = png(input.portrait);
+  for (const key of Object.keys(views)) {
+    const view = input[key] || {};
+    record[key] = {
+      width:numberInRange(view.width,512,16), height:numberInRange(view.height,512,16),
+      columns:numberInRange(view.columns,128,5), image:png(view.image)
+    };
+  }
+  return record;
+}
+
+function message(text) { byId('status').textContent = text; }
+
+function edit() {
+  dirty = true;
+  message('Unsaved changes');
+}
+
+function confirmDiscard() {
+  return !dirty || confirm('Discard the unsaved changes to this character?');
+}
+
+function renderRoster() {
+  const list = byId('roster');
+  list.replaceChildren();
+  for (const record of Array.from(roster.values()).sort((a,b) => nameOrder.compare(a.name,b.name))) {
+    const button = document.createElement('button');
+    button.textContent = record.name || 'Untitled character';
+    button.setAttribute('aria-current', String(record.id === draft.id));
+    button.addEventListener('click', () => {
+      if (!busy && record.id !== draft.id && confirmDiscard()) show(normalize(record));
+    });
+    list.append(button);
+  }
+}
+
+function renderDialogue() {
+  const list = byId('dialogue');
+  list.replaceChildren();
+  draft.dialogue.forEach((line, index) => {
+    const row = document.createElement('div');
+    row.className = 'line';
+    for (const [field, title] of [['cue','Scene or cue'],['speaker','Speaker'],['text','Line']]) {
+      const label = document.createElement('label');
+      const input = document.createElement(field === 'text' ? 'textarea' : 'input');
+      input.value = line[field];
+      input.addEventListener('input', () => { line[field] = input.value; edit(); });
+      label.append(title,input);
+      row.append(label);
+    }
+    const remove = document.createElement('button');
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove dialogue line ' + (index + 1));
+    remove.addEventListener('click', () => {
+      if (line.text.trim() && !confirm('Remove this dialogue line?')) return;
+      draft.dialogue.splice(index,1);
+      renderDialogue();
+      edit();
+    });
+    row.append(remove);
+    list.append(row);
+  });
+}
+
+function updatePortrait() {
+  const img = byId('portrait');
+  img.hidden = !draft.portrait;
+  byId('clear-portrait').hidden = !draft.portrait;
+  if (draft.portrait) img.src = draft.portrait;
+  else img.removeAttribute('src');
+}
+
+function pngData(file) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(Error('Could not read ' + file.name + '.'));
+    reader.onload = () => {
+      const data = String(reader.result).split(',')[1];
+      resolve('data:image/png;base64,' + data);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function readPng(file) {
+  if (!file || !(file.type === 'image/png' || file.name.toLowerCase().endsWith('.png'))) throw Error('Choose a PNG file.');
+  const data = await pngData(file);
+  const image = new Image();
+  image.src = data;
+  try { await image.decode(); }
+  catch { throw Error('Cannot open ' + file.name + ' as an image.'); }
+  return { data,image };
+}
+
+async function task(work) {
+  if (busy) return;
+  busy = true;
+  try { await work(); }
+  catch (error) { message(error.message || String(error)); }
+  finally { busy = false; }
+}
+
+function drawPreview(key, image) {
+  const { element } = sheets.get(key);
+  const view = draft[key];
+  const canvas = element.querySelector('canvas');
+  const meta = element.querySelector('[data-meta]');
+  canvas.hidden = !image;
+  element.querySelector('[data-export]').disabled = !view.image;
+  element.querySelector('[data-clear]').disabled = !view.image;
+  if (!image) { meta.textContent = ''; return; }
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  canvas.style.width = (canvas.width * Number(element.querySelector('[data-zoom]').value)) + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image,0,0);
+  ctx.strokeStyle = '#dca0fc99';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = view.width; x < canvas.width; x += view.width) { ctx.moveTo(x+.5,0); ctx.lineTo(x+.5,canvas.height); }
+  for (let y = view.height; y < canvas.height; y += view.height) { ctx.moveTo(0,y+.5); ctx.lineTo(canvas.width,y+.5); }
+  ctx.stroke();
+  const w = canvas.width, h = canvas.height;
+  meta.textContent = w + ' × ' + h + ' px · ' + Math.floor(w/view.width) + ' × ' + Math.floor(h/view.height) + ' full cells'
+    + (w%view.width || h%view.height ? ' · partial cells at edge' : '');
+}
+
+function refreshSheet(key) {
+  const view = draft[key];
+  const entry = sheets.get(key);
+  for (const input of entry.element.querySelectorAll('[data-number]')) input.value = view[input.dataset.number];
+  entry.image = null;
+  drawPreview(key,null);
+  if (!view.image) return;
+  const image = new Image();
+  entry.image = image;
+  image.src = view.image;
+  image.decode().then(() => {
+    if (entry.image === image) drawPreview(key,image);
+  }, () => {
+    if (entry.image === image) message('Could not display the ' + views[key].toLowerCase() + ' sprite sheet.');
+  });
+}
+
+async function pack(files, view) {
+  const frames = [...files].sort((a,b) => nameOrder.compare(a.name,b.name));
+  if (frames.length < 1) throw Error('Choose at least one frame PNG.');
+  const columns = Math.min(view.columns,frames.length);
+  const width = columns * view.width;
+  const height = Math.ceil(frames.length/columns) * view.height;
+  if (width > 4096 || height > 4096) throw Error('The packed sheet would exceed 4096 px per side. Use fewer frames or adjust columns.');
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  for (const [i,file] of frames.entries()) {
+    const { image } = await readPng(file);
+    if (image.width > view.width || image.height > view.height) {
+      throw Error(file.name + ' exceeds the cell size. Enlarge the cell before packing.');
+    }
+    const x = (i%columns)*view.width + Math.floor((view.width-image.width)/2);
+    const y = Math.floor(i/columns)*view.height + view.height-image.height;
+    ctx.drawImage(image,x,y);
+  }
+  return canvas.toDataURL('image/png');
+}
+
+function filename() {
+  return draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'character';
+}
+
+function download(url, name) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+function downloadText(text,path,type) {
+  const url = URL.createObjectURL(new Blob([text],{type}));
+  download(url,path);
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+
+function createSheets() {
+  for (const [key,title] of Object.entries(views)) {
+    const root = byId('sheet-template').content.firstElementChild.cloneNode(true);
+    root.querySelector('h3').textContent = title;
+    sheets.set(key,{ element:root, image:null });
+    const redraw = () => drawPreview(key,sheets.get(key).image?.naturalWidth ? sheets.get(key).image : null);
+    for (const input of root.querySelectorAll('[data-number]')) input.addEventListener('change', () => {
+      const field = input.dataset.number;
+      draft[key][field] = numberInRange(Number(input.value),Number(input.max),draft[key][field]);
+      input.value = draft[key][field];
+      edit();
+      redraw();
+    });
+    root.querySelector('[data-zoom]').value = '4';
+    root.querySelector('[data-zoom]').addEventListener('change',redraw);
+    root.querySelector('[data-load]').addEventListener('change',event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      task(async () => {
+        const record = draft;
+        const { data } = await readPng(file);
+        record[key].image = data;
+        if (record === draft) { refreshSheet(key); edit(); }
+      });
+    });
+    root.querySelector('[data-pack]').addEventListener('change',event => {
+      const files = [...event.target.files];
+      event.target.value = '';
+      if (!files.length) return;
+      task(async () => {
+        const record = draft;
+        const image = await pack(files, { ...record[key] });
+        record[key].image = image;
+        if (record === draft) { refreshSheet(key); edit(); }
+      });
+    });
+    root.querySelector('[data-export]').addEventListener('click', () => {
+      if (draft[key].image) download(draft[key].image,filename()+'-'+(key==='top'?'top-down':'side-view')+'.png');
+    });
+    root.querySelector('[data-clear]').addEventListener('click', () => {
+      if (!busy && confirm('Remove this sprite sheet from the draft? Your original PNG is kept.')) {
+        draft[key].image = ''; refreshSheet(key); edit();
+      }
+    });
+    byId('sheets').append(root);
+  }
+}
+
+function show(record) {
+  draft = record;
+  dirty = false;
+  for (const input of document.querySelectorAll('[data-field]')) input.value = record[input.dataset.field];
+  updatePortrait();
+  renderDialogue();
+  renderRoster();
+  for (const key of Object.keys(views)) refreshSheet(key);
+  message(roster.has(record.id) ? 'Saved character' : '');
+}
+
+function openRoster() {
+  return new Promise((resolve,reject) => {
+    const req = indexedDB.open('ashshaph-character-sheets',1);
+    req.onupgradeneeded = () => req.result.createObjectStore('characters',{keyPath:'id'});
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result);
+  });
+}
+
+function readRoster(db) {
+  return new Promise((resolve,reject) => {
+    const req = db.transaction('characters').objectStore('characters').getAll();
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result);
+  });
+}
+
+function writeRecord(db,record) {
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction('characters','readwrite');
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error || Error('Save was interrupted.'));
+    tx.objectStore('characters').put(record);
+  });
+}
+
+function markdown() {
+  const output = ['# ' + (draft.name.trim() || 'Untitled character')];
+  for (const [field,label] of [['role','Role or family'],['human','Human name'],['palette','Palette'],['description','Description'],['history','Brief history'],['notes','Visual and animation notes']]) {
+    if (draft[field].trim()) output.push('## ' + label,draft[field].trim());
+  }
+  const lines = draft.dialogue.filter(line => line.text.trim());
+  if (lines.length) {
+    output.push('## Dialogue');
+    for (const line of lines) {
+      if (line.cue.trim()) output.push('### ' + line.cue.trim());
+      const text = (line.speaker.trim()||draft.name.trim()||'Speaker') + '\n' + line.text.trim();
+      const longestFence = Math.max(2,...Array.from(text.matchAll(/~+/g),match=>match[0].length));
+      const fence = '~'.repeat(longestFence+1);
+      output.push(fence+'text\n'+text+'\n'+fence);
+    }
+  }
+  for (const [key,label] of Object.entries(views)) {
+    if (draft[key].image) output.push('## '+label+' sprite sheet',draft[key].width+' × '+draft[key].height+' px cells.');
+  }
+  return output.join('\n\n')+'\n';
+}
+
+async function copyMarkdown() {
+  const text = markdown();
+  try { await navigator.clipboard.writeText(text); message('Markdown copied. Paste it into Word as text.'); }
+  catch {
+    const input = document.createElement('textarea');
+    input.value = text;
+    input.style.cssText = 'position:fixed;left:-999px';
+    document.body.append(input);
+    input.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
+    input.remove();
+    byId('word').focus();
+    if (copied) message('Markdown copied. Paste it into Word as text.');
+    else message('Clipboard is unavailable here. Use Save .md.');
+  }
+}
+
+for (const input of document.querySelectorAll('[data-field]')) input.addEventListener('input', () => {
+  draft[input.dataset.field] = input.value;
+  edit();
+});
+byId('new').addEventListener('click', () => {
+  if (!busy && confirmDiscard()) { show(newRecord()); document.querySelector('[data-field=name]').focus(); }
+});
+byId('add-line').addEventListener('click', () => {
+  draft.dialogue.push({cue:'',speaker:draft.name,text:''});
+  renderDialogue();
+  edit();
+  byId('dialogue').lastElementChild.querySelector('input').focus();
+});
+byId('portrait-file').addEventListener('change',event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  task(async () => {
+    const record = draft;
+    record.portrait = (await readPng(file)).data;
+    if (draft === record) { updatePortrait(); edit(); }
+  });
+});
+byId('clear-portrait').addEventListener('click', () => {
+  if (!busy && confirm('Remove this portrait from the draft? Your original PNG is kept.')) {
+    draft.portrait = ''; updatePortrait(); edit();
+  }
+});
+byId('save').addEventListener('click', () => task(async () => {
+  if (!draft.name.trim()) { message('Enter a character name first.'); return; }
+  if (!database) { message('Local roster storage is unavailable. Use Export JSON to save this character.'); return; }
+  const snapshot = normalize(draft);
+  await writeRecord(database,snapshot);
+  roster.set(snapshot.id,snapshot);
+  dirty = JSON.stringify(snapshot) !== JSON.stringify(draft);
+  message(dirty ? 'Saved. New changes are unsaved.' : 'Saved to this browser');
+  renderRoster();
+}));
+byId('import').addEventListener('click', () => { if (!busy && confirmDiscard()) byId('json-file').click(); });
+byId('json-file').addEventListener('change',event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  task(async () => {
+    const data = JSON.parse(await file.text());
+    if (data.format !== 'ashshaph.character.v1') throw Error('Choose a character JSON exported from this tool.');
+    const record = normalize(data.character);
+    if (roster.has(record.id)) record.id = identifier();
+    show(record);
+    edit();
+    message('Character loaded. Save it to add it to the roster.');
+  });
+});
+byId('export').addEventListener('click', () => {
+  downloadText(JSON.stringify({format:'ashshaph.character.v1',character:draft},null,2),filename()+'.character.json','application/json');
+});
+byId('word').addEventListener('click',copyMarkdown);
+byId('markdown').addEventListener('click', () => downloadText(markdown(),filename()+'.md','text/markdown'));
+window.addEventListener('beforeunload',event => {
+  if (dirty) { event.preventDefault(); event.returnValue = ''; }
+});
+
+createSheets();
+show(newRecord());
+openRoster().then(async db => {
+  database = db;
+  for (const record of await readRoster(db)) roster.set(record.id,normalize(record));
+  if (roster.size && !dirty) show(normalize(roster.values().next().value));
+  else renderRoster();
+}).catch(() => message('Local roster storage is unavailable. Export and reopen character JSON files.'));
+</script>
+</body>
+</html>
