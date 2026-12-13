@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 
+from cards import card_manifest, install_cards
+
 BUNDLE_TEMPLATE = re.compile(r'(<script type="__bundler/template">\s*)([\s\S]*?)(\s*</script>)')
 
 PALETTE = """#160f1d #b8adc0 #f7eee0 #62536e #922cca #f581ff #f6ce71 #c78b41 #7b482f #5f1834 #9e2344 #d53c50 #e7c9ff""".split()
@@ -266,6 +268,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", type=Path, help="Local BloomStudio (121).html")
     parser.add_argument("--project", type=Path, help="Optional BloomStudio .bloom.json project")
+    parser.add_argument("--card", action="append", type=Path, default=[], help="Card JSON from Character Sheets. Repeat as needed.")
+    parser.add_argument("--card-placements", type=Path, help="JSON array of card pickup locations")
     parser.add_argument("--output", type=Path, default=Path("dist/Thee-Ashshaph.html"))
     args = parser.parse_args()
     if args.engine.resolve() == args.output.resolve():
@@ -277,7 +281,11 @@ def main():
     project = json.loads(args.project.read_text(encoding="utf-8-sig")) if args.project else prototype_project()
     if not isinstance(project, dict) or not project.get("rooms"):
         parser.error("Expected a BloomStudio project with at least one room.")
-    app = patch_template(json.loads(match[2]), project)
+    try:
+        cards = card_manifest(project["rooms"], args.card, args.card_placements, use_samples=args.project is None)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    app = install_cards(patch_template(json.loads(match[2]), project), cards, replace_once)
     template = json.dumps(app, ensure_ascii=True).replace("<", r"\u003c")
     output = bundle[:match.start(2)] + template + bundle[match.end(2):]
     output = replace_once(output, "<title>BloomStudio v2.10.13 · build 121</title>", "<title>Thee Ashshaph</title>")

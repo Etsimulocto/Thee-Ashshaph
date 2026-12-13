@@ -20,14 +20,32 @@ Open `dist/Thee-Ashshaph.html` in a browser. The build uses the supplied BloomSt
 - **Start**, **Esc/P**, or the **HUD** button opens and closes the expanded HUD. It pauses play and shows the current room map, equipment, and menu. **B** also closes it.
 - **Fullscreen** on the title screen or expanded HUD requests browser fullscreen. In browsers that require a mouse click or tap to authorize fullscreen, select the button that way. The playfield already fills the browser viewport with the compact HUD.
 
-The test rooms use the 15 × 10 tile framing and Ashshaph’s 16 × 16 sprite art. This prototype has a current-room map. Named map pins, the Story Library, Monster Library, and the authored opening cutscene are pending.
+The test rooms use the 15 × 10 tile framing and Ashshaph’s 16 × 16 sprite art. This prototype has a current-room map and a Card Library. Named map pins, the Story Library, Monster Library, and the authored opening cutscene are pending.
 
 ## Character Sheets
 
-Open `tools/Character-Sheets.html` in a browser. It runs locally without a server or dependencies. Create a profile, enter dialogue by scene and speaker, and link a portrait plus separate top-down and side-view sprite sheets.
+Open `tools/Character-Sheets.html` in a browser. It runs locally without a server or dependencies. Use Characters, Weapons, or Items to create records with card art, descriptions, histories, and separate top-down and side-view sprite sheets. Character records also support dialogue by scene and speaker.
 
-- **Save character** adds or updates a record in the current browser’s roster. **Export JSON** saves a portable character file, including attached PNGs. **Open JSON** loads it as a draft.
+- **Save** adds or updates a record in the current browser’s roster. **Export JSON** saves a portable character file, including attached PNGs. **Open JSON** loads it as a draft.
 - **Load sprite sheet PNG** previews an existing sheet against the chosen cell grid. **Pack frame PNGs** builds a sheet from individual files in numeric filename order, centered horizontally and aligned to the bottom of each cell. **Export PNG** saves the sheet without grid lines.
 - **Copy Markdown for Word** copies profile text and dialogue blocks. Paste it as text in the story document and insert portraits or sprite PNGs separately. **Save .md** provides the same text as a file.
 
 This is a standalone authoring tool. Its PNG exports can go through the usual BloomStudio sprite workflow. The character JSON is for reopening records in this tool.
+
+## Collectible cards
+
+Give the record a name and a short front caption. The portrait or card art goes on the front. The description, use or effect, and brief history go on the scrollable back. Choose **Export card JSON** to export the card for the game.
+
+The built-in test rooms have two pickup cards. Walk one tile north from the surface spawn for **Violet Sword**. In the cavern, look to the right of the entrance for **Ningishzida’s Gauntlet**. Open the expanded HUD and choose **Card Library**. Use the D-pad or arrow keys to select a card, **A** or **Enter** to flip, and **B** or **Esc** to go back. Hold up or down while reading to scroll. Touch and mouse players can use the buttons and scroll the card directly. The collection is saved as each card is picked up, separately for each save slot. Cards record discoveries and do not equip gear.
+
+For an authored build, create a placements JSON array. Copy the ID from the card export. Room and tile coordinates start at zero.
+
+```json
+[{"id":"copy-the-exported-card-id","room":0,"x":7,"y":4}]
+```
+
+```powershell
+python build.py "C:\path\to\BloomStudio (121).html" --project chapter.bloom.json --card sword.card.json --card-placements placements.json
+```
+
+Repeat `--card` for each additional card file. Put pickups on walkable tiles in top-down or side-view rooms.

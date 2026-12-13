@@ -17,39 +17,62 @@ main{display:grid;gap:.85rem;min-width:0}.toolbar{display:flex;flex-wrap:wrap;ju
 .portrait{max-width:180px;max-height:180px;object-fit:contain;display:block;margin:.45rem 0;image-rendering:pixelated}
 .sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.sheet{border:1px solid #54445a;border-radius:4px;padding:.7rem;min-width:0}.sheet h3{margin-bottom:.65rem}.sheet label{font-size:.9rem}.sheet canvas{display:block;max-width:100%;max-height:310px;object-fit:contain;image-rendering:pixelated;margin:.7rem 0;background:repeating-conic-gradient(#2e2734 0% 25%,#201a25 0% 50%) 0/16px 16px}.sheet p,.hint{color:var(--muted);font-size:.9rem;margin:.4rem 0}.sheet .export{margin-top:.35rem}
 [hidden]{display:none!important}@media(max-width:780px){.workspace{grid-template-columns:1fr}aside{position:static}.line{grid-template-columns:1fr 1fr}.line label:nth-child(3){grid-column:1/-1}.line button{margin-top:0}}@media(max-width:520px){.grid,.sheet-grid,.line{grid-template-columns:1fr}}
+
+.pages{display:grid;gap:.35rem;margin-bottom:.7rem}.pages button{text-align:left}.pages button[aria-current="true"]{border-color:var(--violet);background:#3e284b}
+.card-heading{display:flex;align-items:start;justify-content:space-between;gap:.7rem}.collectible{width:min(100%,320px);min-height:285px;margin:.35rem auto 0;border:2px solid #ae875f;border-radius:10px;background:#160e1d;box-shadow:inset 0 0 0 4px #30213a;text-align:center;padding:1rem}
+.collectible-front h3{font-size:1.5rem;overflow-wrap:anywhere}.collectible-kind{font-size:.76rem;text-transform:uppercase;letter-spacing:.12em;color:var(--violet);margin:0 0 .4rem}.collectible-front img{display:block;width:100%;height:140px;object-fit:contain;image-rendering:pixelated;margin:.65rem 0}.collectible-front p:last-child{margin:.6rem 0 0;overflow-wrap:anywhere}.collectible-back{max-height:255px;overflow:auto;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;overscroll-behavior:contain}
 </style>
 </head>
 <body>
-<header><h1>Ashshaph Character Sheets</h1><p>Profiles, dialogue, and sprite sheets</p></header>
+<header><h1>Ashshaph Character Sheets</h1><p>Characters, weapons, items, and collectible cards</p></header>
 <div class="workspace">
-<aside aria-label="Character roster">
+<aside aria-label="Card roster">
   <h2>Roster</h2>
+  <nav id="pages" class="pages" aria-label="Record type">
+    <button type="button" data-page="character">Characters</button>
+    <button type="button" data-page="weapon">Weapons</button>
+    <button type="button" data-page="item">Items</button>
+  </nav>
   <div class="buttons"><button id="new" type="button">New character</button><button id="import" type="button">Open JSON</button></div>
   <input id="json-file" type="file" accept=".json,application/json" hidden>
   <div id="roster" class="catalog"></div>
 </aside>
 <main>
   <div class="toolbar">
-    <div class="buttons"><button id="save" class="primary">Save character</button><button id="export">Export JSON</button><button id="word">Copy Markdown for Word</button><button id="markdown">Save .md</button></div>
+    <div class="buttons"><button id="save" class="primary">Save character</button><button id="export">Export JSON</button><button id="card-export">Export card JSON</button><button id="word">Copy Markdown for Word</button><button id="markdown">Save .md</button></div>
     <p id="status" role="status" aria-live="polite"></p>
   </div>
   <section aria-labelledby="profile-heading">
     <h2 id="profile-heading">Profile</h2>
     <div class="grid">
       <label>Name<input data-field="name" placeholder="Character name"></label>
-      <label>Role or family<input data-field="role" placeholder="Fairy guide, village guard, gorgon"></label>
-      <label>Human name<input data-field="human" placeholder="Before the transformation"></label>
+      <label><span id="role-caption">Role or family</span><input data-field="role" placeholder="Fairy guide, village guard, gorgon"></label>
+      <label id="human-field">Human name<input data-field="human" placeholder="Before the transformation"></label>
       <label>Palette<input data-field="palette" placeholder="#eadabb, #b98745, #831f43"></label>
       <label>Description<textarea data-field="description"></textarea></label>
       <label>Brief history<textarea data-field="history"></textarea></label>
       <label>Visual and animation notes<textarea data-field="notes"></textarea></label>
-      <div><label>Portrait PNG<input type="file" accept=".png,image/png" id="portrait-file"></label><img id="portrait" class="portrait" alt="Character portrait" hidden><button id="clear-portrait" hidden>Remove portrait</button></div>
+      <label id="effect-field" hidden>Use or effect<textarea data-field="effect"></textarea></label>
+      <label class="wide">Card front caption<input data-field="front" placeholder="One short line for the front of the card"></label>
+      <div><label><span id="art-caption">Portrait PNG</span><input type="file" accept=".png,image/png" id="portrait-file"></label><img id="portrait" class="portrait" alt="Character portrait" hidden><button id="clear-portrait" hidden>Remove portrait</button></div>
     </div>
   </section>
-  <section aria-labelledby="dialogue-heading">
+  <section id="dialogue-section" aria-labelledby="dialogue-heading">
     <h2 id="dialogue-heading">Dialogue</h2>
     <div id="dialogue" class="dialogue"></div>
     <button id="add-line">Add line</button>
+  </section>
+  <section aria-labelledby="card-heading">
+    <div class="card-heading"><h2 id="card-heading">Card preview</h2><button id="flip">Show back</button></div>
+    <article class="collectible" aria-label="Collectible card preview">
+      <div class="collectible-front" id="card-front">
+        <p class="collectible-kind" id="card-kind"></p>
+        <h3 id="card-title"></h3>
+        <img id="card-art" alt="Card art" hidden>
+        <p id="card-caption"></p>
+      </div>
+      <div id="card-back" class="collectible-back" tabindex="0" aria-label="Card back, scroll to read" hidden></div>
+    </article>
   </section>
   <section aria-labelledby="sprites-heading">
     <h2 id="sprites-heading">Sprite sheets</h2>
@@ -79,13 +102,16 @@ main{display:grid;gap:.85rem;min-width:0}.toolbar{display:flex;flex-wrap:wrap;ju
 
 const byId = id => document.getElementById(id);
 const views = { top: 'Top-down', side: 'Side view' };
-const fields = ['name','role','human','palette','description','history','notes'];
+const kinds = { character:'Character', weapon:'Weapon', item:'Item' };
+const fields = ['name','role','human','palette','description','history','notes','front','effect'];
 const sheets = new Map();
 const roster = new Map();
 const nameOrder = new Intl.Collator(undefined, { numeric: true });
 let draft;
 let dirty = false;
 let database;
+let page = 'character';
+let cardBack = false;
 let busy = false;
 
 function identifier() {
@@ -95,9 +121,9 @@ function identifier() {
 
 function emptySheet() { return { width:16, height:16, columns:5, image:'' }; }
 
-function newRecord() {
+function newRecord(kind = page) {
   return Object.assign(Object.fromEntries(fields.map(field => [field,''])), {
-    id:identifier(), portrait:'', dialogue:[], top:emptySheet(), side:emptySheet()
+    id:identifier(), kind, portrait:'', dialogue:[], top:emptySheet(), side:emptySheet()
   });
 }
 
@@ -107,7 +133,7 @@ function numberInRange(value, limit, fallback) {
 
 function normalize(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('This JSON does not contain a character.');
-  const record = newRecord();
+  const record = newRecord(Object.hasOwn(kinds,input.kind) ? input.kind : 'character');
   for (const field of fields) if (typeof input[field] === 'string') record[field] = input[field];
   if (typeof input.id === 'string' && input.id) record.id = input.id;
   if (Array.isArray(input.dialogue)) record.dialogue = input.dialogue
@@ -129,19 +155,20 @@ function message(text) { byId('status').textContent = text; }
 
 function edit() {
   dirty = true;
+  updateCard();
   message('Unsaved changes');
 }
 
 function confirmDiscard() {
-  return !dirty || confirm('Discard the unsaved changes to this character?');
+  return !dirty || confirm('Discard the unsaved changes to this record?');
 }
 
 function renderRoster() {
   const list = byId('roster');
   list.replaceChildren();
-  for (const record of Array.from(roster.values()).sort((a,b) => nameOrder.compare(a.name,b.name))) {
+  for (const record of Array.from(roster.values()).filter(record => record.kind === page).sort((a,b) => nameOrder.compare(a.name,b.name))) {
     const button = document.createElement('button');
-    button.textContent = record.name || 'Untitled character';
+    button.textContent = record.name || 'Untitled ' + kinds[record.kind].toLowerCase();
     button.setAttribute('aria-current', String(record.id === draft.id));
     button.addEventListener('click', () => {
       if (!busy && record.id !== draft.id && confirmDiscard()) show(normalize(record));
@@ -353,13 +380,17 @@ function createSheets() {
 
 function show(record) {
   draft = record;
+  page = record.kind;
+  cardBack = false;
+  syncPage();
+  updateCard();
   dirty = false;
   for (const input of document.querySelectorAll('[data-field]')) input.value = record[input.dataset.field];
   updatePortrait();
   renderDialogue();
   renderRoster();
   for (const key of Object.keys(views)) refreshSheet(key);
-  message(roster.has(record.id) ? 'Saved character' : '');
+  message(roster.has(record.id) ? 'Saved ' + kinds[record.kind].toLowerCase() : '');
 }
 
 function openRoster() {
@@ -390,10 +421,10 @@ function writeRecord(db,record) {
 
 function markdown() {
   const output = ['# ' + (draft.name.trim() || 'Untitled character')];
-  for (const [field,label] of [['role','Role or family'],['human','Human name'],['palette','Palette'],['description','Description'],['history','Brief history'],['notes','Visual and animation notes']]) {
+  for (const [field,label] of [['role','Role or family'],['human','Human name'],['palette','Palette'],['front','Card front caption'],['effect','Use or effect'],['description','Description'],['history','Brief history'],['notes','Visual and animation notes']]) {
     if (draft[field].trim()) output.push('## ' + label,draft[field].trim());
   }
-  const lines = draft.dialogue.filter(line => line.text.trim());
+  const lines = draft.kind === 'character' ? draft.dialogue.filter(line => line.text.trim()) : [];
   if (lines.length) {
     output.push('## Dialogue');
     for (const line of lines) {
@@ -408,6 +439,47 @@ function markdown() {
     if (draft[key].image) output.push('## '+label+' sprite sheet',draft[key].width+' × '+draft[key].height+' px cells.');
   }
   return output.join('\n\n')+'\n';
+}
+
+function makeCard(record) {
+  const sections = [
+    ['Description',record.description], ['Use or effect',record.effect], ['Brief history',record.history]
+  ];
+  return {
+    id:record.id, kind:record.kind, name:record.name.trim(), subtitle:record.role.trim(),
+    front:record.front.trim(), back:sections.filter(([,value]) => value.trim())
+      .map(([label,value]) => label + '\n' + value.trim()).join('\n\n'),
+    art:record.portrait
+  };
+}
+
+function syncPage() {
+  const label = kinds[page].toLowerCase();
+  byId('new').textContent = 'New ' + label;
+  byId('save').textContent = 'Save ' + label;
+  byId('human-field').hidden = page !== 'character';
+  byId('dialogue-section').hidden = page !== 'character';
+  byId('effect-field').hidden = page === 'character';
+  byId('role-caption').textContent = page === 'character' ? 'Role or family' : 'Type';
+  byId('art-caption').textContent = page === 'character' ? 'Portrait or card art PNG' : 'Card art PNG';
+  for (const button of document.querySelectorAll('[data-page]')) {
+    button.setAttribute('aria-current',String(button.dataset.page === page));
+  }
+}
+
+function updateCard() {
+  const card = makeCard(draft);
+  byId('card-front').hidden = cardBack;
+  byId('card-back').hidden = !cardBack;
+  byId('flip').textContent = cardBack ? 'Show front' : 'Show back';
+  byId('card-kind').textContent = card.subtitle || kinds[card.kind];
+  byId('card-title').textContent = card.name || 'Untitled ' + kinds[card.kind].toLowerCase();
+  byId('card-caption').textContent = card.front;
+  byId('card-back').textContent = card.back || 'Add a description or brief history to fill the back.';
+  const art = byId('card-art');
+  art.hidden = !card.art;
+  if (card.art && art.getAttribute('src') !== card.art) art.src = card.art;
+  else if (!card.art) art.removeAttribute('src');
 }
 
 async function copyMarkdown() {
@@ -431,6 +503,22 @@ async function copyMarkdown() {
 for (const input of document.querySelectorAll('[data-field]')) input.addEventListener('input', () => {
   draft[input.dataset.field] = input.value;
   edit();
+});
+for (const button of document.querySelectorAll('[data-page]')) button.addEventListener('click', () => {
+  const next = button.dataset.page;
+  if (busy || next === page || !confirmDiscard()) return;
+  const record = [...roster.values()].find(item => item.kind === next);
+  show(record ? normalize(record) : newRecord(next));
+});
+byId('flip').addEventListener('click', () => {
+  cardBack = !cardBack;
+  updateCard();
+  if (cardBack) byId('card-back').scrollTop = 0;
+});
+byId('card-export').addEventListener('click', () => {
+  const card = makeCard(draft);
+  if (!card.name) { message('Enter a name before exporting the card.'); return; }
+  downloadText(JSON.stringify({format:'ashshaph.card.v1',card},null,2),filename()+'.card.json','application/json');
 });
 byId('new').addEventListener('click', () => {
   if (!busy && confirmDiscard()) { show(newRecord()); document.querySelector('[data-field=name]').focus(); }
@@ -457,7 +545,7 @@ byId('clear-portrait').addEventListener('click', () => {
   }
 });
 byId('save').addEventListener('click', () => task(async () => {
-  if (!draft.name.trim()) { message('Enter a character name first.'); return; }
+  if (!draft.name.trim()) { message('Enter a name first.'); return; }
   if (!database) { message('Local roster storage is unavailable. Use Export JSON to save this character.'); return; }
   const snapshot = normalize(draft);
   await writeRecord(database,snapshot);
@@ -473,12 +561,12 @@ byId('json-file').addEventListener('change',event => {
   if (!file) return;
   task(async () => {
     const data = JSON.parse(await file.text());
-    if (data.format !== 'ashshaph.character.v1') throw Error('Choose a character JSON exported from this tool.');
+    if (data?.format !== 'ashshaph.character.v1') throw Error('Choose a record JSON exported from this tool.');
     const record = normalize(data.character);
     if (roster.has(record.id)) record.id = identifier();
     show(record);
     edit();
-    message('Character loaded. Save it to add it to the roster.');
+    message('Record loaded. Save it to add it to the roster.');
   });
 });
 byId('export').addEventListener('click', () => {
@@ -495,7 +583,8 @@ show(newRecord());
 openRoster().then(async db => {
   database = db;
   for (const record of await readRoster(db)) roster.set(record.id,normalize(record));
-  if (roster.size && !dirty) show(normalize(roster.values().next().value));
+  const record = [...roster.values()].find(item => item.kind === page);
+  if (record && !dirty) show(normalize(record));
   else renderRoster();
 }).catch(() => message('Local roster storage is unavailable. Export and reopen character JSON files.'));
 </script>
