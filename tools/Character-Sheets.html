@@ -42,6 +42,15 @@ main{display:grid;gap:.85rem;min-width:0}.toolbar{display:flex;flex-wrap:wrap;ju
     <div class="buttons"><button id="save" class="primary">Save character</button><button id="export">Export JSON</button><button id="card-export">Export card JSON</button><button id="word">Copy Markdown for Word</button><button id="markdown">Save .md</button></div>
     <p id="status" role="status" aria-live="polite"></p>
   </div>
+  <section id="actor-link" hidden aria-label="Selected BloomStudio actor">
+    <div class="toolbar">
+      <p id="actor-context" aria-live="polite"></p>
+      <div class="buttons">
+        <button id="use-actor" type="button">Use selected actor</button>
+        <button id="use-weapon" type="button" hidden>Use equipped weapon</button>
+      </div>
+    </div>
+  </section>
   <section aria-labelledby="profile-heading">
     <h2 id="profile-heading">Profile</h2>
     <div class="grid">
@@ -111,6 +120,7 @@ let draft;
 let dirty = false;
 let database;
 let page = 'character';
+let actorContext = null;
 let cardBack = false;
 let busy = false;
 
@@ -123,7 +133,7 @@ function emptySheet() { return { width:16, height:16, columns:5, image:'' }; }
 
 function newRecord(kind = page) {
   return Object.assign(Object.fromEntries(fields.map(field => [field,''])), {
-    id:identifier(), kind, portrait:'', dialogue:[], top:emptySheet(), side:emptySheet()
+    id:identifier(), kind, source:'', portrait:'', dialogue:[], top:emptySheet(), side:emptySheet()
   });
 }
 
@@ -136,6 +146,7 @@ function normalize(input) {
   const record = newRecord(Object.hasOwn(kinds,input.kind) ? input.kind : 'character');
   for (const field of fields) if (typeof input[field] === 'string') record[field] = input[field];
   if (typeof input.id === 'string' && input.id) record.id = input.id;
+  if (typeof input.source === 'string') record.source = input.source;
   if (Array.isArray(input.dialogue)) record.dialogue = input.dialogue
     .filter(line => line && typeof line === 'object')
     .map(line => Object.fromEntries(['cue','speaker','text'].map(field => [field, typeof line[field] === 'string' ? line[field] : ''])));
@@ -520,6 +531,26 @@ byId('card-export').addEventListener('click', () => {
   if (!card.name) { message('Enter a name before exporting the card.'); return; }
   downloadText(JSON.stringify({format:'ashshaph.card.v1',card},null,2),filename()+'.card.json','application/json');
 });
+function useActorRecord(seed) {
+  if (!seed || busy || !confirmDiscard()) return;
+  const record = [...roster.values()].find(record => record.source && record.source === seed.source);
+  show(normalize(record || seed));
+  if (!record) edit();
+}
+
+if (window.parent !== window) {
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.data?.type !== 'ashshaph.actor-context') return;
+    actorContext = event.data.context;
+    if (!actorContext?.actor || typeof actorContext.actor.name !== 'string') return;
+    byId('actor-link').hidden = false;
+    byId('actor-context').textContent = 'Selected in Actor · ' + actorContext.actor.name + ' (' + actorContext.actor.role + ')';
+    byId('use-weapon').hidden = !actorContext.weapon;
+  });
+  byId('use-actor').addEventListener('click', () => useActorRecord(actorContext?.actor));
+  byId('use-weapon').addEventListener('click', () => useActorRecord(actorContext?.weapon));
+}
+
 byId('new').addEventListener('click', () => {
   if (!busy && confirmDiscard()) { show(newRecord()); document.querySelector('[data-field=name]').focus(); }
 });

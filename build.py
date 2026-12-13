@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 
+from actor_sheets import patch_editor
 from cards import card_manifest, install_cards
 
 BUNDLE_TEMPLATE = re.compile(r'(<script type="__bundler/template">\s*)([\s\S]*?)(\s*</script>)')
@@ -270,9 +271,11 @@ def main():
     parser.add_argument("--project", type=Path, help="Optional BloomStudio .bloom.json project")
     parser.add_argument("--card", action="append", type=Path, default=[], help="Card JSON from Character Sheets. Repeat as needed.")
     parser.add_argument("--card-placements", type=Path, help="JSON array of card pickup locations")
-    parser.add_argument("--output", type=Path, default=Path("dist/Thee-Ashshaph.html"))
+    parser.add_argument("--editor", action="store_true", help="Build the Ashshaph editor with sheets in Actor")
+    parser.add_argument("--output", type=Path, help="Destination HTML file")
     args = parser.parse_args()
-    if args.engine.resolve() == args.output.resolve():
+    output_path = args.output or Path('dist/Ashshaph-Editor.html' if args.editor else 'dist/Thee-Ashshaph.html')
+    if args.engine.resolve() == output_path.resolve():
         parser.error("Choose an output path different from the BloomStudio input.")
     bundle = args.engine.read_text(encoding="utf-8-sig")
     match = BUNDLE_TEMPLATE.search(bundle)
@@ -281,17 +284,23 @@ def main():
     project = json.loads(args.project.read_text(encoding="utf-8-sig")) if args.project else prototype_project()
     if not isinstance(project, dict) or not project.get("rooms"):
         parser.error("Expected a BloomStudio project with at least one room.")
-    try:
-        cards = card_manifest(project["rooms"], args.card, args.card_placements, use_samples=args.project is None)
-    except (OSError, ValueError) as exc:
-        parser.error(str(exc))
-    app = install_cards(patch_template(json.loads(match[2]), project), cards, replace_once)
+    app = json.loads(match[2])
+    if args.editor:
+        sheets = Path(__file__).with_name("tools").joinpath("Character-Sheets.html").read_text(encoding="utf-8-sig")
+        app = patch_editor(app, project, sheets, replace_once)
+    else:
+        try:
+            cards = card_manifest(project["rooms"], args.card, args.card_placements, use_samples=args.project is None)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        app = install_cards(patch_template(app, project), cards, replace_once)
     template = json.dumps(app, ensure_ascii=True).replace("<", r"\u003c")
     output = bundle[:match.start(2)] + template + bundle[match.end(2):]
-    output = replace_once(output, "<title>BloomStudio v2.10.13 · build 121</title>", "<title>Thee Ashshaph</title>")
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(output, encoding="utf-8")
-    print(args.output)
+    title = "BloomStudio — Ashshaph Editor" if args.editor else "Thee Ashshaph"
+    output = replace_once(output, "<title>BloomStudio v2.10.13 · build 121</title>", f"<title>{title}</title>")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(output, encoding="utf-8")
+    print(output_path)
 
 
 if __name__ == "__main__":

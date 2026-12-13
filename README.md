@@ -32,6 +32,20 @@ Open `tools/Character-Sheets.html` in a browser. It runs locally without a serve
 
 This is a standalone authoring tool. Its PNG exports can go through the usual BloomStudio sprite workflow. The character JSON is for reopening records in this tool.
 
+## Character Sheets in BloomStudio
+
+Build the Ashshaph editor copy beside the local player:
+
+```powershell
+python build.py "C:\path\to\BloomStudio (121).html" --editor
+```
+
+Open `dist/Ashshaph-Editor.html` and choose **Actor → Character Sheets & Cards**. The inspector keeps the original Player, NPC, enemy, and boss controls. The sheet workspace opens in the center, with its Characters, Weapons, and Items pages.
+
+**Use selected actor** starts a sheet from the selected actor's name, role, and available art. NPCs can bring across the lines from their assigned BloomStudio dialogue. With Player selected, **Use equipped weapon** starts a weapon record. Once you save a linked sheet, using the same actor or weapon opens that sheet again. Sheet edits and exports are independent of the original actor fields. Use **Export JSON** and **Open JSON** to move records between the editor and standalone tool when their browser rosters differ.
+
+The editor copy has its own BloomStudio project save and takes `--project` to seed a different project on its first load. You can also open a project with the editor's existing BloomStudio JSON import. The game launcher still opens the player build.
+
 ## Collectible cards
 
 Give the record a name and a short front caption. The portrait or card art goes on the front. The description, use or effect, and brief history go on the scrollable back. Choose **Export card JSON** to export the card for the game.
