@@ -188,44 +188,28 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
-def patch_template(app, project):
+def patch_play_ui(app, *, editor):
     def patch(old, new):
         nonlocal app
         app = replace_once(app, old, new)
 
     patch("<x-dc>\n<helmet>", "<x-dc>\n<helmet>" + STYLE)
     patch('data-nosec="1" style="{{ playStageStyle }}"', 'data-nosec="1" data-ash-stage="1" style="{{ playStageStyle }}"')
-    patch('min-width:440px;max-width:520px">', 'min-width:440px;max-width:520px" data-ash-title="1">')
-    app, count = re.subn(r'<button onclick="{{ closeTitle }}"[^>]*>[^<]*BACK TO EDITOR</button>',
-                        '', app)
-    if count != 1:
-        raise ValueError("Build 121 title button hook is missing.")
-
     pause_start = app.index('<sc-if value="{{ paused }}"')
     start = app.index(">", pause_start) + 1
     end = app.index("</sc-if>", start)
     app = app[:start] + PAUSE + app[end:]
     patch('<div data-hud-row="1"', '<button class="ash-hud-button" onclick="{{ ashToggleHud }}">HUD</button>\n<div data-hud-row="1"')
-    patch("static KEY = 'bloomstudio.v1';", "static KEY = 'thee-ashshaph.v1';")
+    editor_action = ", { label: 'BACK TO EDITOR', action: 'quit' }" if editor else ""
     app, count = re.subn(r"(?m)^  PAUSE_MENU = [^\n]+",
         "  PAUSE_MENU = [{ label: 'RESUME', action: 'resume' }, "
         "{ label: 'FULLSCREEN', action: 'fullscreen' }, "
-        "{ label: 'TITLE SCREEN', action: 'title' }];", app)
+        "{ label: 'TITLE SCREEN', action: 'title' }" + editor_action + "];", app)
     if count != 1:
         raise ValueError("Build 121 pause menu hook is missing.")
     patch("  openTitle() {", MAP_METHOD + "  openTitle() {")
     patch("onClick: () => { this.setState({ menuIndex: i }); this.activateAction(m.action); }",
           "selected: String(sel), onClick: () => { this.setState({ menuIndex: i }); this.activateAction(m.action); }")
-    patch("  closeTitle() {", "  closeTitle() {\n    if (!this.state.running) return;")
-    patch("const N = 6;\n          if (key ===", "const N = 5;\n          if (key ===")
-    patch("const N = 6;\n    if (up", "const N = 5;\n    if (up")
-    patch("if (i === 4) { this.toggleSetting('autoFullscreen'); return; }",
-          "if (i === 4) { this.ashFullscreen(); return; }")
-    patch("titleToggleFs: () => this.toggleSetting('autoFullscreen'),",
-          "titleToggleFs: () => this.ashFullscreen(),")
-    patch("{{ titleFsLabel }}</button>", "FULLSCREEN</button>")
-    patch("winQuit: () => this.stopPlay(),",
-          "winQuit: () => { this.stopPlay(); this.openTitle(); },")
     patch("isFullscreen() { return !!this.state.nativeFs || !!this.state.cssFullscreen; }",
           "isFullscreen() { return !!this.state.running || !!this.state.nativeFs || !!this.state.cssFullscreen; }")
     patch("m === 'always' || fsActive || this._isTouchDevice() || this._padConnected",
@@ -239,15 +223,6 @@ def patch_template(app, project):
           "      ashRoom: s.rooms[s.roomIndex]?.name || '',\n"
           "      ashWeapon: (s.weaponId === 'sword' ? 'Violet Sword' : (this.WEAPONS[s.weaponId] || {}).name || 'Violet Sword'),\n"
           "      ashHealth: 'Health ' + (this.hp ?? 0) + ' / ' + (this._maxHp ?? 0),")
-    # Boot the game directly. The editor bundle can pre-load its own sample
-    # project and save it, so use a separate name and avoid that startup path.
-    start = app.index("    let restored = false;\n    let storageOk = true;")
-    end = app.index("    this._onUp = ", start)
-    app = (app[:start]
-           + "    this.setState({ ...this.bloomPatchFrom(window.ASHSHAPH_PROJECT),\n"
-           + "      storageNotice: false, title: true, titleIndex: 0, activeTool: 'Run' });\n"
-           + "    this._titlePoll = setInterval(() => this.pollTitlePad(), 80);\n"
-           + app[end:])
     patch("if (action === 'fullscreen') this.toggleFullscreen();", "if (action === 'fullscreen') this.ashFullscreen();")
     patch("fsActive ? 'EXIT FULLSCREEN' : 'FULLSCREEN'", "document.fullscreenElement ? 'EXIT FULLSCREEN' : 'FULLSCREEN'")
     patch("else if (sideMode) pose = Math.abs(ddx) > 0.01 ? 'side' : null;",
@@ -260,6 +235,40 @@ def patch_template(app, project):
           "        else if (!sideMode && !pose && Math.abs(ddx) > 0.01) pose = 'side';")
     patch("TILE_COLORS = " + re.search(r"TILE_COLORS = (\[[^\n]+\]);", app)[1] + ";",
           "TILE_COLORS = " + json.dumps(TILE_COLORS) + ";")
+    return app
+
+
+def patch_template(app, project):
+    def patch(old, new):
+        nonlocal app
+        app = replace_once(app, old, new)
+
+    patch('min-width:440px;max-width:520px">', 'min-width:440px;max-width:520px" data-ash-title="1">')
+    app, count = re.subn(r'<button onclick="{{ closeTitle }}"[^>]*>[^<]*BACK TO EDITOR</button>',
+                        '', app)
+    if count != 1:
+        raise ValueError("Build 121 title button hook is missing.")
+
+    patch("static KEY = 'bloomstudio.v1';", "static KEY = 'thee-ashshaph.v1';")
+    patch("  closeTitle() {", "  closeTitle() {\n    if (!this.state.running) return;")
+    patch("const N = 6;\n          if (key ===", "const N = 5;\n          if (key ===")
+    patch("const N = 6;\n    if (up", "const N = 5;\n    if (up")
+    patch("if (i === 4) { this.toggleSetting('autoFullscreen'); return; }",
+          "if (i === 4) { this.ashFullscreen(); return; }")
+    patch("titleToggleFs: () => this.toggleSetting('autoFullscreen'),",
+          "titleToggleFs: () => this.ashFullscreen(),")
+    patch("{{ titleFsLabel }}</button>", "FULLSCREEN</button>")
+    patch("winQuit: () => this.stopPlay(),",
+          "winQuit: () => { this.stopPlay(); this.openTitle(); },")
+    # Boot the game directly. The editor bundle can pre-load its own sample
+    # project and save it, so use a separate name and avoid that startup path.
+    start = app.index("    let restored = false;\n    let storageOk = true;")
+    end = app.index("    this._onUp = ", start)
+    app = (app[:start]
+           + "    this.setState({ ...this.bloomPatchFrom(window.ASHSHAPH_PROJECT),\n"
+           + "      storageNotice: false, title: true, titleIndex: 0, activeTool: 'Run' });\n"
+           + "    this._titlePoll = setInterval(() => this.pollTitlePad(), 80);\n"
+           + app[end:])
     patch("<head>", "<head><title>Thee Ashshaph</title><script>window.ASHSHAPH_PROJECT="
           + json.dumps(project, ensure_ascii=True).replace("<", r"\u003c") + ";</script>")
     return app
@@ -284,16 +293,17 @@ def main():
     project = json.loads(args.project.read_text(encoding="utf-8-sig")) if args.project else prototype_project()
     if not isinstance(project, dict) or not project.get("rooms"):
         parser.error("Expected a BloomStudio project with at least one room.")
-    app = json.loads(match[2])
+    try:
+        cards = card_manifest(project["rooms"], args.card, args.card_placements, use_samples=args.project is None)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    app = patch_play_ui(json.loads(match[2]), editor=args.editor)
     if args.editor:
         sheets = Path(__file__).with_name("tools").joinpath("Character-Sheets.html").read_text(encoding="utf-8-sig")
         app = patch_editor(app, project, sheets, replace_once)
     else:
-        try:
-            cards = card_manifest(project["rooms"], args.card, args.card_placements, use_samples=args.project is None)
-        except (OSError, ValueError) as exc:
-            parser.error(str(exc))
-        app = install_cards(patch_template(app, project), cards, replace_once)
+        app = patch_template(app, project)
+    app = install_cards(app, cards, replace_once)
     template = json.dumps(app, ensure_ascii=True).replace("<", r"\u003c")
     output = bundle[:match.start(2)] + template + bundle[match.end(2):]
     title = "BloomStudio — Ashshaph Editor" if args.editor else "Thee Ashshaph"
