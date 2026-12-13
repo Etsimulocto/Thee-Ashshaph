@@ -236,10 +236,15 @@ def patch_template(app, project):
           "      ashRoom: s.rooms[s.roomIndex]?.name || '',\n"
           "      ashWeapon: (s.weaponId === 'sword' ? 'Violet Sword' : (this.WEAPONS[s.weaponId] || {}).name || 'Violet Sword'),\n"
           "      ashHealth: 'Health ' + (this.hp ?? 0) + ' / ' + (this._maxHp ?? 0),")
-    position = "    this.log(restored ? 'Session restored from local save.'"
-    patch(position, "    requestAnimationFrame(() => {\n"
-          "      this.setState({ ...this.bloomPatchFrom(window.BLOOM_BAKED), storageNotice: false }, () => this.openTitle());\n"
-          "    });\n" + position)
+    # Boot the game directly. The editor bundle can pre-load its own sample
+    # project and save it, so use a separate name and avoid that startup path.
+    start = app.index("    let restored = false;\n    let storageOk = true;")
+    end = app.index("    this._onUp = ", start)
+    app = (app[:start]
+           + "    this.setState({ ...this.bloomPatchFrom(window.ASHSHAPH_PROJECT),\n"
+           + "      storageNotice: false, title: true, titleIndex: 0, activeTool: 'Run' });\n"
+           + "    this._titlePoll = setInterval(() => this.pollTitlePad(), 80);\n"
+           + app[end:])
     patch("if (action === 'fullscreen') this.toggleFullscreen();", "if (action === 'fullscreen') this.ashFullscreen();")
     patch("fsActive ? 'EXIT FULLSCREEN' : 'FULLSCREEN'", "document.fullscreenElement ? 'EXIT FULLSCREEN' : 'FULLSCREEN'")
     patch("else if (sideMode) pose = Math.abs(ddx) > 0.01 ? 'side' : null;",
@@ -252,7 +257,7 @@ def patch_template(app, project):
           "        else if (!sideMode && !pose && Math.abs(ddx) > 0.01) pose = 'side';")
     patch("TILE_COLORS = " + re.search(r"TILE_COLORS = (\[[^\n]+\]);", app)[1] + ";",
           "TILE_COLORS = " + json.dumps(TILE_COLORS) + ";")
-    patch("<head>", "<head><title>Thee Ashshaph</title><script>window.BLOOM_BAKED="
+    patch("<head>", "<head><title>Thee Ashshaph</title><script>window.ASHSHAPH_PROJECT="
           + json.dumps(project, ensure_ascii=True).replace("<", r"\u003c") + ";</script>")
     return app
 
