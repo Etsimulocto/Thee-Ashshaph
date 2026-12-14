@@ -260,6 +260,30 @@ def patch_hud_editor(app):
         nonlocal app
         app = replace_once(app, old, new)
 
+    patch("  hudBadgeLabel(b) {", """  ashIsHealthPips(badge) {
+    return badge.kind === 'pips' && ['hp', 'hearts'].includes(badge.bind);
+  }
+  ashHealthPipId() {
+    const badges = this.HUD_ZONES.flatMap(zone => this.hudBadges(zone));
+    return badges.find(badge => badge.id === 'hp' && this.ashIsHealthPips(badge))?.id ||
+      badges.find(badge => this.ashIsHealthPips(badge))?.id || null;
+  }
+  ashEditHealthPips() {
+    let id = this.ashHealthPipId();
+    if (!id) {
+      id = 'hp';
+      for (let number = 1; this.hudFind(id); number++) id = 'health-pips-' + number;
+      const health = this.ashDefaultHud().zones.topCenter.find(badge => badge.id === 'hp');
+      this.hudMutate(cfg => { cfg.zones.topCenter.push({ ...health, id }); });
+    }
+    this.setState({ hudSel:id, hudEdit:true });
+  }
+  hudBadgeLabel(b) {
+    if (this.ashIsHealthPips(b)) return 'Health Pips';""")
+    patch("      hudThemeVal: cfg.theme || 'neon',",
+          """      ashHealthPipsLabel: this.ashHealthPipId() ? 'HEALTH PIPS' : 'ADD HEALTH PIPS',
+      ashEditHealthPips: () => this.ashEditHealthPips(),
+      hudThemeVal: cfg.theme || 'neon',""")
     patch("    else if (action === 'quit') this.stopPlay();",
           """    else if (action === 'hud-edit') {
       this.exitFullscreen();
@@ -267,7 +291,7 @@ def patch_hud_editor(app):
       this._padHeld.clear();
       this._pointerDown = false;
       this._mouseFire = false;
-      this.setState({ ashHudAuthoring:true, paused:false, hudEdit:true, hudSel:null });
+      this.setState({ ashHudAuthoring:true, paused:false, hudEdit:true, hudSel:this.ashHealthPipId() });
     }
     else if (action === 'quit') this.stopPlay();""")
     patch("  stopPlay() {", "  stopPlay() {\n    this.setState({ ashHudAuthoring:false, hudEdit:false, hudSel:null });")
@@ -277,6 +301,7 @@ def patch_hud_editor(app):
       ashHudDone: () => this.setState({ ashHudAuthoring:false, hudEdit:false, hudSel:null }),""")
     patch('<button onclick="{{ hudEditToggle }}" style="{{ hudEditBtnStyle }}">{{ hudEditLabel }}</button>',
           """<button onclick="{{ hudEditToggle }}" style="{{ hudEditBtnStyle }}">{{ hudEditLabel }}</button>
+              <button type="button" onclick="{{ ashEditHealthPips }}" style="display:block;width:100%;margin-top:8px;padding:8px;background:#312038;color:#efd2a0;border:1px solid #957353;cursor:pointer;font:inherit">{{ ashHealthPipsLabel }}</button>
               <sc-if value="{{ ashShowHudDone }}">
                 <button type="button" onclick="{{ ashHudDone }}" style="display:block;width:100%;margin-top:8px;padding:8px;background:#312038;color:#efd2a0;border:1px solid #957353;cursor:pointer;font:inherit">DONE EDITING HUD</button>
               </sc-if>""")
