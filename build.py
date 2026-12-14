@@ -51,6 +51,7 @@ STYLE = """
     background: none !important;
   }
   [data-ash-stage][data-ash-hud-authoring="true"] .ash-hud-button { display: none; }
+  [data-ash-stage] [data-hud-zone="topRight"] { margin-left: auto; }
   .ash-hud-button, .ash-hud button {
     font: inherit !important; line-height: 1.4 !important;
     color: #f1d5a1; background: #201925; border: 1px solid #957353;
@@ -195,6 +196,12 @@ def patch_play_ui(app, *, editor):
     patch("<x-dc>\n<helmet>", "<x-dc>\n<helmet>" + STYLE)
     patch('data-nosec="1" style="{{ playStageStyle }}"',
           'data-nosec="1" data-ash-stage="1" data-ash-hud-authoring="{{ ashHudAuthoring }}" style="{{ playStageStyle }}"')
+    # The fullscreen-only corner buttons become regular HUD badges.
+    corner_start = app.index('<sc-if value="{{ isFullscreen }}"', app.index('title="Stop playing"') - 500)
+    corner_end = app.index("</sc-if>", corner_start) + len("</sc-if>")
+    if 'title="Stop playing"' not in app[corner_start:corner_end]:
+        raise ValueError("Build 121 fullscreen controls hook is missing.")
+    app = app[:corner_start] + app[corner_end:]
     pause_start = app.index('<sc-if value="{{ paused }}"')
     start = app.index(">", pause_start) + 1
     end = app.index("</sc-if>", start)
@@ -210,16 +217,49 @@ def patch_play_ui(app, *, editor):
         "{ label: 'TITLE SCREEN', action: 'title' }" + editor_action + "];", app)
     if count != 1:
         raise ValueError("Build 121 pause menu hook is missing.")
-    patch("  openTitle() {", MAP_METHOD + """  ashDefaultHud() {
+    patch("  openTitle() {", MAP_METHOD + """  ashAddHudControls(cfg) {
+    if (cfg.ashControlsAdded) return cfg;
+    const zones = { ...cfg.zones };
+    const badges = this.HUD_ZONES.flatMap(zone => zones[zone] || []);
+    const ids = new Set(badges.map(badge => badge.id));
+    const controls = [
+      { id:'stop', kind:'button', action:'stop', icon:'■', text:'STOP', color:'#ff6f91', show:'always' },
+      { id:'fs', kind:'button', action:'fullscreen', icon:'⛶', color:'#78a9ff', show:'always' }
+    ];
+    const added = controls.filter(control => !badges.some(badge => badge.kind === 'button' && badge.action === control.action));
+    for (const badge of added) {
+      const base = badge.id;
+      for (let number = 1; ids.has(badge.id); number++) badge.id = base + '-' + number;
+      ids.add(badge.id);
+    }
+    zones.topRight = [...(zones.topRight || []), ...added];
+    return { ...cfg, zones, ashControlsAdded:true };
+  }
+  ashDefaultHud() {
     const cfg = this.defaultHud();
     for (const zone of Object.keys(cfg.zones)) {
       cfg.zones[zone] = cfg.zones[zone].filter(badge => badge.id === 'hp' || badge.id === 'boss');
     }
-    return cfg;
+    return this.ashAddHudControls(cfg);
   }
   openTitle() {""")
     patch("if (!h || !h.zones || !(h.v === 1 || h.v === 2)) return this.defaultHud();",
           "if (!h || !h.zones || !(h.v === 1 || h.v === 2)) return this.ashDefaultHud();")
+    patch("// v1 -> v2 is additive (per-badge `style` is optional), so no data migration is needed.\n    return h;",
+          "// Preserve imported badges while adding any missing Ashshaph controls.\n    return this.ashAddHudControls(h);")
+    stop_action = "this.stopPlay();" if editor else "this.stopPlay(); this.openTitle();"
+    patch("        if (b.action === 'fullscreen') this.toggleFullscreen();",
+          "        if (b.action === 'fullscreen') this.ashFullscreen();\n"
+          "        else if (b.action === 'stop') { " + stop_action + " }")
+    patch("el.title = b.action === 'fullscreen' ? 'Fullscreen' :",
+          "el.title = b.action === 'stop' ? 'Stop playing' : b.action === 'fullscreen' ? 'Fullscreen' :")
+    patch("          : (b.action === 'fullscreen' ? (fsOn ? 'EXIT' : 'FULLSCREEN')",
+          "          : (b.action === 'stop' ? 'STOP' : b.action === 'fullscreen' ? (fsOn ? 'EXIT' : 'FULLSCREEN')")
+    patch("        { value: 'fullscreen', label: 'fullscreen toggle' },",
+          "        { value: 'fullscreen', label: 'Fullscreen' },\n"
+          "        { value: 'stop', label: 'Stop' },")
+    patch("    if (b.kind === 'button') return (b.action || 'button');",
+          "    if (b.kind === 'button') return ({ stop:'Stop', fullscreen:'Fullscreen' })[b.action] || b.action || 'button';")
     patch("this.setState({ hud: this.defaultHud(), hudSel: null }",
           "this.setState({ hud: this.ashDefaultHud(), hudSel: null }")
     patch("hudChromeFs: !this.hudHasAction('fullscreen'),", "hudChromeFs: false,")
