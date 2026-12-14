@@ -78,6 +78,66 @@ def javascript_value(data):
     return json.dumps(data, ensure_ascii=True).replace("<", r"\u003c")
 
 
+def patch_sprite_import(app, replace_once):
+    def patch(old, new):
+        nonlocal app
+        app = replace_once(app, old, new)
+
+    hint = "Import a transparent PNG with one animation per row. Each button sets the frame cell size."
+    buttons = "".join(
+        '<button type="button" onclick="{{ ashImportSheet' + str(size) + ' }}" '
+        'style="flex:1;padding:6px;background:#202b40;border:1px solid #51688e;'
+        'color:#b8d0ff;cursor:pointer;font:inherit">' + str(size) + '×' + str(size) + '</button>'
+        for size in (16, 32, 64)
+    )
+    anchor = '            <div title="Set this sprite as the look of the hero'
+    patch(anchor, '            <div title="' + hint + '" style="margin:0 0 14px">'
+          '<div style="margin-bottom:5px;color:#b8d0ff;font-size:10px">IMPORT ANIMATION ROWS</div>'
+          '<div style="display:flex;gap:5px">' + buttons + '</div></div>\n' + anchor)
+    anchor = '      importSpriteSheet: () => this.importSpriteSheet(),'
+    patch(anchor, anchor + ''.join(
+        '\n      ashImportSheet' + str(size) + ': () => this.pickImage((img, name) => '
+        'this._sliceSheet(img, name, ' + str(size) + ')),'
+        for size in (16, 32, 64)
+    ))
+    patch('  _sliceSheet(img, fname) {', '  _sliceSheet(img, fname, gridSize) {')
+    patch('    const N = 16;\n    const cols = Math.ceil(img.width / N), rows = Math.ceil(img.height / N);',
+          '''    const N = gridSize || 16;
+    if (gridSize && (img.width % N || img.height % N)) {
+      this.log('Sheet dimensions must be multiples of ' + N + ' px for this grid.', '#ff6f91');
+      return;
+    }
+    const cols = Math.ceil(img.width / N), rows = Math.ceil(img.height / N);''')
+    patch(r'max 4096 cells (e.g. 1024\u00d71024).', 'max 4096 cells.')
+    patch('    const found = [];\n    for (let r = 0; r < rows; r++) {\n      let chunk = [];',
+          '''    const found = [];
+    for (let r = 0; r < rows; r++) {
+      if (gridSize) {
+        const cells = Array.from({ length: cols }, (_, c) => cellPx(c, r));
+        const first = cells.findIndex(Boolean);
+        if (first >= 0) {
+          const frames = cells.slice(first, cells.findLastIndex(Boolean) + 1);
+          found.push(frames.map(px => px || new Array(N * N).fill(0)));
+        }
+        continue;
+      }
+      let chunk = [];''')
+    patch("    const MAX = Math.min(64, allow), cut = found.length > MAX, list = found.slice(0, MAX);",
+          '''    if (gridSize && found.length > allow) {
+      this.log('This sheet has ' + found.length + ' animation rows, with room for ' + allow +
+        ' more sprites. Export fewer rows and try again.', '#ff6f91');
+      return;
+    }
+    const MAX = gridSize ? allow : Math.min(64, allow);
+    const cut = found.length > MAX, list = found.slice(0, MAX);''')
+    patch("name: base + ' ' + (i + 1), pixels: fr[0], frames: fr.slice(1)",
+          "name: base + ' ' + (i + 1), size: N, pixels: fr[0], frames: fr.slice(1)")
+    patch(r""" + '" \u2014 sliced on a 16\u00d716 grid; runs of up to 4 cells in a row became animation frames.' + """,
+          """ + '" — ' + (gridSize ? N + '×' + N + ' grid, one animation per occupied row.'
+        : '16×16 grid, up to four frames per sprite.') + """)
+    return app
+
+
 def patch_editor(app, project, sheets, replace_once):
     def patch(old, new):
         nonlocal app
@@ -92,4 +152,4 @@ def patch_editor(app, project, sheets, replace_once):
     patch('\n            <div title="tune the numbers"', OPEN_BUTTON + '            <div title="tune the numbers"')
     patch("  openTitle() {", FRAME_METHOD + "  openTitle() {")
     patch("      showActor: mode === 'actor',", "      showActor: mode === 'actor'," + CONTEXT_JS)
-    return app
+    return patch_sprite_import(app, replace_once)
