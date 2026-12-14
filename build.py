@@ -50,8 +50,7 @@ STYLE = """
     justify-content: flex-start !important; padding-left: 12px !important;
     background: none !important;
   }
-  [data-ash-stage] [data-hud-row] [data-hud]:not([data-hud="hp"]),
-  [data-ash-stage] [data-hud-row-bot] { display: none !important; }
+  [data-ash-stage][data-ash-hud-authoring="true"] .ash-hud-button { display: none; }
   .ash-hud-button, .ash-hud button {
     font: inherit !important; line-height: 1.4 !important;
     color: #f1d5a1; background: #201925; border: 1px solid #957353;
@@ -194,31 +193,49 @@ def patch_play_ui(app, *, editor):
         app = replace_once(app, old, new)
 
     patch("<x-dc>\n<helmet>", "<x-dc>\n<helmet>" + STYLE)
-    patch('data-nosec="1" style="{{ playStageStyle }}"', 'data-nosec="1" data-ash-stage="1" style="{{ playStageStyle }}"')
+    patch('data-nosec="1" style="{{ playStageStyle }}"',
+          'data-nosec="1" data-ash-stage="1" data-ash-hud-authoring="{{ ashHudAuthoring }}" style="{{ playStageStyle }}"')
     pause_start = app.index('<sc-if value="{{ paused }}"')
     start = app.index(">", pause_start) + 1
     end = app.index("</sc-if>", start)
     app = app[:start] + PAUSE + app[end:]
     patch('<div data-hud-row="1"', '<button class="ash-hud-button" onclick="{{ ashToggleHud }}">HUD</button>\n<div data-hud-row="1"')
-    editor_action = ", { label: 'BACK TO EDITOR', action: 'quit' }" if editor else ""
+    editor_action = (
+        ", { label: 'EDIT HUD', action: 'hud-edit' }, { label: 'BACK TO EDITOR', action: 'quit' }"
+        if editor else ""
+    )
     app, count = re.subn(r"(?m)^  PAUSE_MENU = [^\n]+",
         "  PAUSE_MENU = [{ label: 'RESUME', action: 'resume' }, "
         "{ label: 'FULLSCREEN', action: 'fullscreen' }, "
         "{ label: 'TITLE SCREEN', action: 'title' }" + editor_action + "];", app)
     if count != 1:
         raise ValueError("Build 121 pause menu hook is missing.")
-    patch("  openTitle() {", MAP_METHOD + "  openTitle() {")
+    patch("  openTitle() {", MAP_METHOD + """  ashDefaultHud() {
+    const cfg = this.defaultHud();
+    for (const zone of Object.keys(cfg.zones)) {
+      cfg.zones[zone] = cfg.zones[zone].filter(badge => badge.id === 'hp' || badge.id === 'boss');
+    }
+    return cfg;
+  }
+  openTitle() {""")
+    patch("if (!h || !h.zones || !(h.v === 1 || h.v === 2)) return this.defaultHud();",
+          "if (!h || !h.zones || !(h.v === 1 || h.v === 2)) return this.ashDefaultHud();")
+    patch("this.setState({ hud: this.defaultHud(), hudSel: null }",
+          "this.setState({ hud: this.ashDefaultHud(), hudSel: null }")
+    patch("hudChromeFs: !this.hudHasAction('fullscreen'),", "hudChromeFs: false,")
+    patch("hudChromeChat: !this.hudHasAction('chat'),", "hudChromeChat: false,")
     patch("onClick: () => { this.setState({ menuIndex: i }); this.activateAction(m.action); }",
           "selected: String(sel), onClick: () => { this.setState({ menuIndex: i }); this.activateAction(m.action); }")
     patch("isFullscreen() { return !!this.state.nativeFs || !!this.state.cssFullscreen; }",
-          "isFullscreen() { return !!this.state.running || !!this.state.nativeFs || !!this.state.cssFullscreen; }")
+          "isFullscreen() { return (!!this.state.running && !this.state.ashHudAuthoring) || !!this.state.nativeFs || !!this.state.cssFullscreen; }")
     patch("m === 'always' || fsActive || this._isTouchDevice() || this._padConnected",
           "m === 'always' || this._isTouchDevice()")
-    patch("const fsActive = !!s.nativeFs || !!s.cssFullscreen;", "const fsActive = !!s.running || !!s.nativeFs || !!s.cssFullscreen;")
+    patch("const fsActive = !!s.nativeFs || !!s.cssFullscreen;", "const fsActive = (!!s.running && !s.ashHudAuthoring) || !!s.nativeFs || !!s.cssFullscreen;")
     patch("toggleFullscreen: () => this.toggleFullscreen(),",
           "toggleFullscreen: () => this.ashFullscreen(),\n"
           "      ashFullscreen: () => this.ashFullscreen(),\n"
           "      ashToggleHud: () => this.togglePause(),\n"
+          "      ashHudAuthoring: String(!!s.ashHudAuthoring),\n"
           "      ashMap: s.paused ? this.ashMap() : null,\n"
           "      ashRoom: s.rooms[s.roomIndex]?.name || '',\n"
           "      ashWeapon: (s.weaponId === 'sword' ? 'Violet Sword' : (this.WEAPONS[s.weaponId] || {}).name || 'Violet Sword'),\n"
@@ -235,6 +252,34 @@ def patch_play_ui(app, *, editor):
           "        else if (!sideMode && !pose && Math.abs(ddx) > 0.01) pose = 'side';")
     patch("TILE_COLORS = " + re.search(r"TILE_COLORS = (\[[^\n]+\]);", app)[1] + ";",
           "TILE_COLORS = " + json.dumps(TILE_COLORS) + ";")
+    return app
+
+
+def patch_hud_editor(app):
+    def patch(old, new):
+        nonlocal app
+        app = replace_once(app, old, new)
+
+    patch("    else if (action === 'quit') this.stopPlay();",
+          """    else if (action === 'hud-edit') {
+      this.exitFullscreen();
+      this.keys.clear();
+      this._padHeld.clear();
+      this._pointerDown = false;
+      this._mouseFire = false;
+      this.setState({ ashHudAuthoring:true, paused:false, hudEdit:true, hudSel:null });
+    }
+    else if (action === 'quit') this.stopPlay();""")
+    patch("  stopPlay() {", "  stopPlay() {\n    this.setState({ ashHudAuthoring:false, hudEdit:false, hudSel:null });")
+    patch("      ashHudAuthoring: String(!!s.ashHudAuthoring),",
+          """      ashHudAuthoring: String(!!s.ashHudAuthoring),
+      ashShowHudDone: !!s.ashHudAuthoring,
+      ashHudDone: () => this.setState({ ashHudAuthoring:false, hudEdit:false, hudSel:null }),""")
+    patch('<button onclick="{{ hudEditToggle }}" style="{{ hudEditBtnStyle }}">{{ hudEditLabel }}</button>',
+          """<button onclick="{{ hudEditToggle }}" style="{{ hudEditBtnStyle }}">{{ hudEditLabel }}</button>
+              <sc-if value="{{ ashShowHudDone }}">
+                <button type="button" onclick="{{ ashHudDone }}" style="display:block;width:100%;margin-top:8px;padding:8px;background:#312038;color:#efd2a0;border:1px solid #957353;cursor:pointer;font:inherit">DONE EDITING HUD</button>
+              </sc-if>""")
     return app
 
 
@@ -300,7 +345,7 @@ def main():
     app = patch_play_ui(json.loads(match[2]), editor=args.editor)
     if args.editor:
         sheets = Path(__file__).with_name("tools").joinpath("Character-Sheets.html").read_text(encoding="utf-8-sig")
-        app = patch_editor(app, project, sheets, replace_once)
+        app = patch_hud_editor(patch_editor(app, project, sheets, replace_once))
     else:
         app = patch_template(app, project)
     app = install_cards(app, cards, replace_once)
